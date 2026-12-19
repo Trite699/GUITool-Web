@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUI Viewer &amp; Exporter (MT Framework + RE Engine)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+--bg-primary:#fff;--bg-secondary:#f5f5f5;--bg-success:#e6f9ee;--bg-danger:#fdecea;--bg-warn:#fff8e1;
+--text-primary:#111;--text-secondary:#666;--text-tertiary:#aaa;
+--text-success:#1a7a3f;--text-danger:#b71c1c;--text-warn:#7a5800;
+--border-t:rgba(0,0,0,0.12);--border-s:rgba(0,0,0,0.2);--border-p:rgba(0,0,0,0.35);
+--r-md:8px;--r-lg:12px;--accent:#3a5bdc;
+}
+@media(prefers-color-scheme:dark){
+:root{
+--bg-primary:#1e1e1e;--bg-secondary:#2a2a2a;--bg-success:#0d3320;--bg-danger:#3b1010;--bg-warn:#2a2000;
+--text-primary:#f0f0f0;--text-secondary:#aaa;--text-tertiary:#666;
+--text-success:#4caf82;--text-danger:#f08080;--text-warn:#e6c040;
+--border-t:rgba(255,255,255,0.1);--border-s:rgba(255,255,255,0.2);--border-p:rgba(255,255,255,0.35);
+--accent:#7d9bff;
+}
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--text-primary);background:var(--bg-secondary);min-height:100vh;}
+.wrap{max-width:960px;margin:0 auto;padding:2rem 1rem 4rem;}
+h1{font-size:22px;font-weight:500;margin-bottom:4px;}
+.sub{font-size:13px;color:var(--text-secondary);margin-bottom:16px;line-height:1.5;}
+.sub code,.foot code{background:var(--bg-primary);padding:1px 5px;border-radius:4px;font-family:monospace;}
+.card{background:var(--bg-primary);border:0.5px solid var(--border-t);border-radius:var(--r-lg);padding:1rem 1.25rem;margin-bottom:12px;}
+.card-title{font-size:11px;font-weight:500;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.card-title-right{font-size:11px;font-weight:400;color:var(--text-tertiary);text-transform:none;letter-spacing:0;}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;border:1.5px dashed var(--border-s);border-radius:var(--r-md);padding:1.5rem 1rem;text-align:center;cursor:pointer;transition:border-color .15s;position:relative;}
+.drop:hover,.drop.dragover{border-color:var(--border-p);}
+.drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-icon{width:32px;height:32px;border-radius:50%;background:var(--bg-secondary);display:flex;align-items:center;justify-content:center;}
+.drop-icon svg{width:16px;height:16px;stroke:var(--text-secondary);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.drop-label{font-size:13.5px;font-weight:500;}
+.drop-hint,.hint{font-size:11.5px;color:var(--text-tertiary);line-height:1.5;}
+.hint{margin-top:8px;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.btn{font-family:inherit;font-size:13px;font-weight:500;padding:7px 16px;border-radius:var(--r-md);border:0.5px solid var(--border-s);background:transparent;color:var(--text-primary);cursor:pointer;transition:background .12s;white-space:nowrap;}
+.btn:hover:not(:disabled){background:var(--bg-secondary);}
+.btn:active:not(:disabled){transform:scale(0.98);}
+.btn:disabled{opacity:.35;cursor:default;}
+.btn.on{background:var(--bg-secondary);border-color:var(--border-p);}
+.btn-primary{background:var(--text-primary);color:var(--bg-primary);border-color:transparent;}
+.btn-primary:hover:not(:disabled){opacity:.88;background:var(--text-primary);}
+.btn-sm{font-size:11.5px;padding:5px 11px;border-radius:6px;}
+.status{font-size:13px;padding:7px 11px;border-radius:var(--r-md);margin-top:10px;background:var(--bg-secondary);color:var(--text-secondary);display:flex;align-items:flex-start;gap:6px;}
+.status.ok{background:var(--bg-success);color:var(--text-success);}
+.status.err{background:var(--bg-danger);color:var(--text-danger);}
+.status.warn{background:var(--bg-warn);color:var(--text-warn);}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;margin-top:5px;}
+.sel,input[type=number]{font-family:inherit;font-size:12px;padding:6px 10px;border-radius:6px;border:0.5px solid var(--border-s);background:var(--bg-primary);color:var(--text-primary);max-width:100%;}
+input[type=number]{width:70px;}
+.opts{display:flex;align-items:flex-end;gap:14px;margin-bottom:12px;flex-wrap:wrap;}
+.opts label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:500;color:var(--text-secondary);min-width:0;}
+.opts label.chk{flex-direction:row;align-items:center;gap:6px;padding-bottom:6px;}
+.stage{position:relative;height:min(62vh,540px);border-radius:var(--r-md);overflow:hidden;border:0.5px solid var(--border-t);}
+canvas.view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;}
+.ctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--text-secondary);}
+.ctl label{display:flex;align-items:center;gap:6px;}
+#sl{position:relative;flex:1;min-width:160px;height:26px;}
+#sl input{position:absolute;left:0;right:0;top:0;width:100%;margin:0;}
+#ticks{position:absolute;left:7px;right:7px;bottom:0;height:7px;}
+#ticks i{position:absolute;width:2px;height:7px;background:var(--accent);transform:translateX(-1px);}
+#info{font-size:11.5px;color:var(--text-tertiary);margin-top:8px;}
+.row{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:12px;min-width:0;}
+.row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.row small{color:var(--text-tertiary);}
+.dim{opacity:.4}.ok{color:var(--text-success)}.bad{color:var(--text-danger)}
+details{margin-top:10px;font-size:12px;}summary{cursor:pointer;color:var(--text-secondary);font-weight:500;}
+#ly{max-height:220px;overflow:auto;margin-top:6px;}
+#items{max-height:320px;overflow:auto;margin-top:10px;border:0.5px solid var(--border-t);border-radius:var(--r-md);padding:4px 10px;}
+.badge{font-size:10.5px;padding:1px 7px;border-radius:10px;background:var(--bg-secondary);color:var(--text-secondary);}
+.badge.an{background:var(--bg-success);color:var(--text-success);}
+.foot{font-size:11px;color:var(--text-tertiary);margin-top:24px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>GUI Viewer &amp; Exporter</h1>
+<p class="sub">Load binary GUI files and their textures, preview every animation and sequence, then export stills as PNG and animated sequences as animated WebP at their native size. Everything runs in your browser. Supports MT Framework <code>.gui</code> (64-bit and the compact 32-bit 3DS-style v0x21b12 layout aka Mobile and 3ds) and RE Engine.</p>
+
+<div class="card">
+<div class="card-title">Load files <span class="card-title-right" id="docinfo"></span></div>
+<label class="drop" id="dz">
+<div class="drop-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+<span class="drop-label">Click or drop GUI file(s) and texture images</span>
+<input type="file" id="fi" multiple>
+</label>
+<div id="tx" style="margin-top:8px"></div>
+<div class="status" id="ln" style="display:none"></div>
+<input type="file" id="fm" accept="image/*" hidden>
+</div>
+
+<div class="card" id="pv" style="display:none">
+<div class="card-title">Preview</div>
+<div class="opts">
+<label>File<select class="sel" id="fs"></select></label>
+<label>Animation<select class="sel" id="as"></select></label>
+<label>Sequence<select class="sel" id="ss"></select></label>
+<label>Placement<select class="sel" id="ps"><option value="instance">In-game (instance)</option><option value="center">Centered</option></select></label>
+</div>
+<div class="stage"><canvas class="view" id="cv"></canvas></div>
+<div class="ctl">
+<button class="btn btn-sm" id="pl">Play</button><button class="btn btn-sm" id="st">Step</button>
+<label><input type="checkbox" id="lp" checked> Loop</label>
+<div id="sl"><input type="range" id="fr" min="0" max="0" step="0.01" value="0"><div id="ticks"></div></div>
+<span id="fl" style="min-width:110px;font-variant-numeric:tabular-nums"></span>
+<label>Speed <select class="sel" id="sp"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select></label>
+<label>Source FPS <input type="number" id="fps" value="60" min="1" max="240"></label>
+</div>
+<div class="ctl">
+<label><input type="checkbox" id="oTxt" checked> Text placeholders</label>
+<label><input type="checkbox" id="oPix"> Pixelated</label>
+<label><input type="checkbox" id="oBox"> Object bounds</label>
+<label>Background <select class="sel" id="oBg"><option value="checker">Checker</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+<button class="btn btn-sm" id="fit">Fit view</button>
+</div>
+<div id="info"></div>
+<details><summary>Layers (click to hide)</summary><div id="ly"></div></details>
+</div>
+
+<div class="card" id="ex" style="display:none">
+<div class="card-title">Export <span class="card-title-right">PNG for stills · animated WebP for animations</span></div>
+<div class="opts">
+<label>Area<select class="sel" id="xa"><option value="crop">Crop to content</option><option value="screen">Full GUI screen</option></select></label>
+<label>Scale<select class="sel" id="xs"><option value="tex">Native texture size</option><option value="1">1× GUI units</option><option value="2">2×</option><option value="4">4×</option></select></label>
+<label>Output FPS<input type="number" id="xf" value="30" min="1" max="120"></label>
+<label>WebP quality<select class="sel" id="xq"><option value="1">Lossless</option><option value="0.9">High (0.9)</option><option value="0.75">Medium (0.75)</option></select></label>
+<label>Background<select class="sel" id="xb"><option value="">Transparent</option><option value="#000000">Black</option><option value="#ffffff">White</option></select></label>
+<label class="chk"><input type="checkbox" id="xl" checked> Loop forever</label>
+</div>
+<div class="btn-row">
+<button class="btn btn-primary" id="xpng">Current frame → PNG</button>
+<button class="btn btn-primary" id="xwebp">Current animation → WebP</button>
+<button class="btn" id="xfr">Frames → PNG .zip</button>
+</div>
+<div class="card-title" style="margin:16px 0 0">All sequences in loaded files <span class="card-title-right" id="icount"></span></div>
+<div id="items"></div>
+<div class="btn-row" style="margin-top:10px">
+<button class="btn btn-sm" id="sa">Select animated</button><button class="btn btn-sm" id="sall">Select all</button><button class="btn btn-sm" id="snone">Select none</button>
+<button class="btn btn-primary" id="xzip" disabled>Export selected as .zip</button>
+</div>
+<p class="hint">Animated sequences (two or more keyframes) become animated WebP, the rest become PNG stills. Crop mode uses one fixed box over the whole animation so frames never shift. WebP encoding uses your browser's encoder (Chrome, Edge, Opera, Brave); Firefox and Safari can't produce WebP from a canvas.</p>
+<div class="status" id="xst" style="display:none"></div>
+</div>
+
+<p class="foot">MT Framework parsing and animation evaluation follow the <code>cGUI</code> binary layout. Animation timing is evaluated from the key tables; EASEIN / EASEOUT curves are approximations; <code>RotationY</code>/<code>RotationX</code> are drawn as a flat flip (no perspective); child animations restart whenever their <code>ChildSequenceId</code> changes and wait for <code>ChildAnimPlay</code>. RE Engine <code>GUIR</code> files are drawn as their default-state layout (View → Window → Panel → Rect / Texture / Scale9Grid / Text): CLIP state animations and <code>.tean</code> files are not played, and because UV rectangles live in the separate <code>.uvs</code> file, a loaded image is stretched over each textured element. Text objects are drawn as placeholders in the preview only (never in exports).</p>
+</div>
+
+<script>
+// ---- GUI binary parser ----
+const OBJ_TYPES = {
+  473969240:'cGUIObjRoot',122938906:'cGUIObjColorAdjust',351760238:'cGUIObj2D',229195642:'cGUIObjScissorMask',
+  796866380:'cGUIObjNull',663214884:'cGUIObjChildAnimationRoot',1587625923:'cGUIObjPolygon',459477923:'cGUIObjTexture',
+  1332881660:'cGUIObjTextureSet',1601273156:'cGUIObjMaterial',800599726:'cGUIObjMessage',826240196:'cGUIObjText',
+  1344422210:'cGUIObjEffect',2129076721:'cGUIObjBaseModel',691640339:'cGUIObjHitRect',471103525:'cGUIObjModel',
+  304564904:'cGUIObjSizeAdjustMessage',
+  1916600852:'cGUIInstAnimVariable',2084773514:'cGUIInstAnimControl',1923362099:'cGUIInstRoot',1100687399:'cGUIInstNull',
+  1882551812:'cGUIInstScissorMask',497711579:'cGUIInstAnimation',981162009:'cGUIInstGauge',1252007991:'cGUIInstAutoAnimation',
+  1235707108:'cGUIInstInput',1786326969:'cGUIInstButtonList',2133789891:'cGUIInstScrollBar',579080650:'cGUIInstSlider',
+  1608217519:'cGUIInstText',9506454:'cGUIInstButtonGrid',546128602:'cGUIInstButtonGridLink',428837245:'cGUIInstButtonTree',
+  1108543649:'cGUIInstChangeNumInput',1352762334:'cGUIInstColorPallet',675048259:'cGUIInstCursor',524580423:'cGUIInstFreeCursor',
+  1827074792:'cGUIInstItemGrid',17244926:'cGUIInstMessage',47863894:'cGUIInstMouseOverFilter',
+  0x413023E9:'cGUIObjTexWithParam',0x27A477BF:'cGUIObjBlendTextureSample',0x0AD8C6E9:'cGUIObjFreePolygon',
+  0x35929810:'cFestaGUIObjPolygon',0x7050B470:'cFestaGUIObjTexture'
+};
+// Compact 32-bit layout (3DS-style, version 0x21b12): 24-byte animations, 12-byte sequences, 36-byte objects,
+// 16-byte objSeqs/initParams, 24-byte params, 8-byte keys, 36-byte instances, 32-bit offsets and string refs.
+function isCompactGUI(ab){
+  if(ab.byteLength<0x120) return false;
+  const dv=new DataView(ab), U=o=>dv.getUint32(o,true);
+  if(U(0)!==0x495547) return false;
+  if(U(4)===0x21b12) return true;
+  const w=U(0x90),h=U(0x94);
+  return U(0x9C)===0x120&&U(8)===ab.byteLength&&w>0&&w<=8192&&h>0&&h<=8192;
+}
+function parseCompactGUI(ab){
+  const dv=new DataView(ab), u8=new Uint8Array(ab);
+  const U32=o=>dv.getUint32(o,true), S32=o=>dv.getInt32(o,true), U16=o=>dv.getUint16(o,true), S16=o=>dv.getInt16(o,true), F32=o=>dv.getFloat32(o,true);
+  const h={version:U32(4),fileSize:U32(8),compact:true};
+  const cn=['animation','sequence','object','objSequence','initParam','param','key','instance','flow','flowProcess','flowInput','flowSwitch','flowFunction','action','inputCondition','switchCondition','switchOperator','variable','texture','font','fontFilter','message','guiResource'];
+  h.num={}; cn.forEach((n,i)=>h.num[n]=U32(0x28+i*4));
+  h.vertexBufferSize=U32(0x88); h.optionBitFlag=U32(0x8C); h.viewW=U32(0x90); h.viewH=U32(0x94); h.startFlow=U32(0x98);
+  const on=['animation','sequence','object','objSequence','initParam','param','instance','flow','flowProcess','flowInput','flowSwitch','flowFunction','action','inputCondition','switchOperator','switchCondition','variable','texture','font','fontFilter','message','guiResource','string','key','kv8','kv32','kv128','extend','unk','vertex'];
+  h.off={}; on.forEach((n,i)=>h.off[n]=U32(0x9C+i*4));
+  const str=rel=>{const a=h.off.string+rel; if(a>=u8.length) return ''; let e=a; while(e<u8.length&&u8[e]!==0)e++; return new TextDecoder().decode(u8.subarray(a,e));};
+  const type=t=>OBJ_TYPES[t]||('0x'+t.toString(16));
+  const G={header:h,animations:[],sequences:[],objects:[],objSeqs:[],initParams:[],params:[],keys:[],instances:[],textures:[],vertices:null};
+  const kv8=h.off.kv8,kv32=h.off.kv32,kv128=h.off.kv128;
+  for(let i=0;i<h.num.animation;i++){const b=h.off.animation+i*24;
+    G.animations.push({index:i,id:U32(b),objectNum:U16(b+4),sequenceNum:U16(b+6),drawableNum:U16(b+8),animParamNum:U16(b+10),rootObject:U32(b+12),name:str(U32(b+16)),sequenceIndex:U32(b+20)});}
+  for(let i=0;i<h.num.sequence;i++){const b=h.off.sequence+i*12;
+    G.sequences.push({index:i,id:U32(b),frameCount:U32(b+4),name:str(U32(b+8))});}
+  for(let i=0;i<h.num.object;i++){const b=h.off.object+i*36,t=U32(b+20);
+    G.objects.push({index:i,id:U32(b),initNum:u8[b+4],animNum:u8[b+5],next:S32(b+8),child:S32(b+12),name:str(U32(b+16)),typeHash:t,type:type(t),initIndex:U32(b+24),objSeqIndex:U32(b+28),extOff:S32(b+32)});}
+  for(let i=0;i<h.num.objSequence;i++){const b=h.off.objSequence+i*16;
+    G.objSeqs.push({index:i,attr:U16(b),initNum:u8[b+2],paramNum:u8[b+3],loopStart:S16(b+4),frameCount:S16(b+6),initIndex:U32(b+8),paramIndex:U32(b+12)});}
+  const readValue=(t,off,i)=>{
+    switch(t){
+      case 3: case 17: case 18: return u8[kv8+off+i];
+      case 2: case 15: return F32(kv32+off+i*4);
+      case 4: {const a=kv128+off+i*16; return [F32(a),F32(a+4),F32(a+8),F32(a+12)];}
+      case 6: return str(U32(kv32+off+i*4));
+      default: return U32(kv32+off+i*4);
+    }};
+  for(let i=0;i<h.num.initParam;i++){const b=h.off.initParam+i*16,t=u8[b],off=U32(b+12);
+    G.initParams.push({index:i,type:t,use:u8[b+1],name:str(U32(b+8)),value:(t===17||t===18)?off:readValue(t,off,0)});}
+  for(let i=0;i<h.num.param;i++){const b=h.off.param+i*24,t=u8[b],cnt=u8[b+1],vo=U32(b+20);
+    const p={index:i,type:t,count:cnt,parentId:U32(b+8),name:str(U32(b+12)),keyIndex:U32(b+16),valOff:vo,values:[]};
+    if(vo!==0xFFFFFFFF) for(let k=0;k<cnt;k++) p.values.push(readValue(t,vo,k));
+    G.params.push(p);}
+  for(let i=0;i<h.num.key;i++){const b=h.off.key+i*8,d=U32(b),co=U32(b+4); let curve=null;
+    if(co!==0&&h.off.extend+co+64<=u8.length){const a=h.off.extend+co;curve={x:[],y:[]};for(let k=0;k<8;k++)curve.x.push(F32(a+k*4));for(let k=0;k<8;k++)curve.y.push(F32(a+32+k*4));}
+    G.keys.push({index:i,frame:d&0xFFFFFF,mode:d>>>24,curve});}
+  for(let i=0;i<h.num.instance;i++){const b=h.off.instance+i*36,t=U32(b+24);
+    G.instances.push({index:i,id:U32(b),attr:U32(b+4),next:S32(b+8),child:S32(b+12),initNum:U32(b+16),name:str(U32(b+20)),typeHash:t,type:type(t),initIndex:U32(b+28)});}
+  // Texture-set quads are 52-byte records (dst rect, 16 spare bytes, uv rect, 1 spare float).
+  // Repack into the 6-vertex layout the renderer reads (vertex 0 = top-left, vertex 3 = bottom-right).
+  const nQ=Math.floor(h.vertexBufferSize/52), S=6;
+  if(nQ&&h.off.vertex+nQ*52<=u8.length){
+    const V=new Float32Array(nQ*6*S);
+    for(let q=0;q<nQ;q++){const a=h.off.vertex+q*52,o=q*6*S;
+      V[o]=F32(a);V[o+1]=F32(a+4);V[o+4]=F32(a+32);V[o+5]=F32(a+36);
+      V[o+3*S]=F32(a+8);V[o+3*S+1]=F32(a+12);V[o+3*S+4]=F32(a+40);V[o+3*S+5]=F32(a+44);}
+    G.vertices=V;
+  }
+  G.readExtend=(obj)=>{
+    if(obj.extOff<0) return null; const a=h.off.extend+obj.extOff;
+    if(obj.type==='cGUIObjChildAnimationRoot') return {resourceId:-1,animationId:S32(a)};
+    if(obj.type==='cGUIObjTextureSet') return {count:U32(a),vertexIndex:U32(a+4)*6,uvs:[]};
+    return {raw:[U32(a),U32(a+4),U32(a+8),U32(a+12)]};
+  };
+  G.initParamsOf=(o)=>G.initParams.slice(o.initIndex,o.initIndex+o.initNum);
+  // No texture table in this layout: ids are referenced only. Add a stand-in per id (supply as texture_<id>.png or via Load…).
+  const ids=new Set(G.textures.map(t=>t.id));
+  const addTex=v=>{if(typeof v==='number'&&!ids.has(v)){ids.add(v);G.textures.push({index:G.textures.length,id:v,meta:0,width:0,height:0,path:'texture_'+v,name:'',synthetic:true});}};
+  G.initParams.forEach(p=>{if(p.name==='Texture')addTex(p.value);});
+  G.params.forEach(p=>{if(p.name==='Texture')p.values.forEach(addTex);});
+  return G;
+}
+function parseGUI(arrayBuffer){
+  if(isCompactGUI(arrayBuffer)) return parseCompactGUI(arrayBuffer);
+  const dv=new DataView(arrayBuffer), u8=new Uint8Array(arrayBuffer);
+  const U32=o=>dv.getUint32(o,true), S32=o=>dv.getInt32(o,true), U16=o=>dv.getUint16(o,true), S16=o=>dv.getInt16(o,true), F32=o=>dv.getFloat32(o,true);
+  const U64=o=>dv.getUint32(o,true)+dv.getUint32(o+4,true)*4294967296;
+  if(!(u8[0]===0x47&&u8[1]===0x55&&u8[2]===0x49)) throw new Error('Not a GUI file (bad magic)');
+  const h={version:U32(4),fileSize:U32(8)};
+  const cn=['animation','sequence','object','objSequence','initParam','param','key','instance','flow','flowProcess','flowInput','flowSwitch','flowFunction','action','inputCondition','switchCondition','switchOperator','variable','texture','font','fontFilter','message','guiResource','generalResource','cameraSetting','instExeParam'];
+  let o=0x28; h.num={};
+  for(const n of cn){h.num[n]=U32(o);o+=4;}
+  h.vertexBufferSize=U32(o);o+=4; h.optionBitFlag=U32(o);o+=4; h.viewW=U32(o);o+=4; h.viewH=U32(o);o+=4;
+  h.startFlow=U64(o);o+=8;
+  const on=['animation','sequence','object','objSequence','initParam','param','instance','flow','flowProcess','flowInput','flowSwitch','flowFunction','action','inputCondition','switchOperator','switchCondition','variable','texture','font','fontFilter','message','guiResource','generalResource','cameraSetting','string','key','kv8','kv32','kv128','extend','instExeParam','vertex'];
+  h.off={}; for(const n of on){h.off[n]=U64(o);o+=8;}
+  const cstr=(abs)=>{let e=abs;while(e<u8.length&&u8[e]!==0)e++;return new TextDecoder().decode(u8.subarray(abs,e));};
+  const str=rel=>cstr(h.off.string+rel);
+  const type=t=>OBJ_TYPES[t]||('0x'+t.toString(16));
+  const G={header:h,animations:[],sequences:[],objects:[],objSeqs:[],initParams:[],params:[],keys:[],instances:[],textures:[],vertices:null};
+  for(let i=0;i<h.num.animation;i++){const b=h.off.animation+i*32;
+    G.animations.push({index:i,id:U32(b),objectNum:U16(b+4),sequenceNum:U16(b+6),drawableNum:U16(b+8),animParamNum:U16(b+10),rootObject:U32(b+12),name:str(U32(b+16)),sequenceIndex:U32(b+24)});}
+  for(let i=0;i<h.num.sequence;i++){const b=h.off.sequence+i*16;
+    G.sequences.push({index:i,id:U32(b),frameCount:U32(b+4),name:str(U32(b+8))});}
+  for(let i=0;i<h.num.object;i++){const b=h.off.object+i*56;
+    const t=U32(b+24);
+    G.objects.push({index:i,id:U32(b),initNum:u8[b+4],animNum:u8[b+5],next:S32(b+8),child:S32(b+12),name:str(U32(b+16)),typeHash:t,type:type(t),initIndex:U32(b+32),objSeqIndex:U32(b+40),extOff:S32(b+48)});}
+  for(let i=0;i<h.num.objSequence;i++){const b=h.off.objSequence+i*24;
+    G.objSeqs.push({index:i,attr:U16(b),initNum:u8[b+2],paramNum:u8[b+3],loopStart:S16(b+4),frameCount:S16(b+6),initIndex:U32(b+8),paramIndex:U32(b+16)});}
+  const kv8=h.off.kv8,kv32=h.off.kv32,kv128=h.off.kv128;
+  const readVec=a=>[F32(a),F32(a+4),F32(a+8),F32(a+12)];
+  const readValue=(t,off,i)=>{
+    switch(t){
+      case 3: case 17: case 18: return u8[kv8+off+i];
+      case 2: case 15: return F32(kv32+off+i*4);
+      case 4: return readVec(kv128+off+i*16);
+      case 6: return str(U64(kv32+off+i*8));
+      default: return U32(kv32+off+i*4);
+    }};
+  for(let i=0;i<h.num.initParam;i++){const b=h.off.initParam+i*32;
+    const t=u8[b+8], off=U32(b+24); let v;
+    if(t===17||t===18) v=off; else v=readValue(t,off,0);
+    G.initParams.push({index:i,type:t,use:u8[b+9],name:str(U32(b+16)),value:v});}
+  for(let i=0;i<h.num.param;i++){const b=h.off.param+i*40;
+    const t=u8[b+8],cnt=u8[b+9];
+    G.params.push({index:i,type:t,count:cnt,parentId:U32(b+12),name:str(U32(b+16)),keyIndex:U32(b+24),valOff:U32(b+32),values:[]});
+    const p=G.params[G.params.length-1];
+    if(p.valOff!==0xFFFFFFFF) for(let k=0;k<cnt;k++) p.values.push(readValue(t,p.valOff,k));}
+  for(let i=0;i<h.num.key;i++){const b=h.off.key+i*16; const d=U32(b); const co=U32(b+4);
+    let curve=null;
+    if(co!==0){const a=h.off.extend+co;curve={x:[],y:[]};for(let k=0;k<8;k++)curve.x.push(F32(a+k*4));for(let k=0;k<8;k++)curve.y.push(F32(a+32+k*4));}
+    G.keys.push({index:i,frame:d&0xFFFFFF,mode:d>>>24,curve});}
+  for(let i=0;i<h.num.instance;i++){const b=h.off.instance+i*56; const t=U32(b+32);
+    G.instances.push({index:i,id:U32(b),attr:U32(b+4),next:S32(b+8),child:S32(b+12),initNum:U32(b+16),name:str(U32(b+24)),typeHash:t,type:type(t),initIndex:U32(b+40)});}
+  for(let i=0;i<h.num.texture;i++){const b=h.off.texture+i*72; const po=U32(b+32), no=U32(b+40);
+    G.textures.push({index:i,id:U32(b),meta:U32(b+4),width:U16(b+8),height:U16(b+10),path:po!==0xFFFFFFFF?str(po):'',name:no!==0xFFFFFFFF?str(no):''});}
+  G.readExtend=(obj)=>{
+    if(obj.extOff<0) return null; const a=h.off.extend+obj.extOff;
+    if(obj.type==='cGUIObjChildAnimationRoot') return {resourceId:S32(a),animationId:S32(a+4)};
+    if(obj.type==='cGUIObjTextureSet'){const n=U32(a);return {count:n,vertexIndex:U32(a+4),uvs:[...Array(n)].map((_,k)=>[F32(a+16+k*16),F32(a+20+k*16),F32(a+24+k*16),F32(a+28+k*16)])};}
+    return {raw:[U32(a),U32(a+4),U32(a+8),U32(a+12)]};
+  };
+  if(h.vertexBufferSize){G.vertices=new Float32Array(arrayBuffer.slice(h.off.vertex,h.off.vertex+h.vertexBufferSize));}
+  G.initParamsOf=(o)=>G.initParams.slice(o.initIndex,o.initIndex+o.initNum);
+  return G;
+}
+
+// ---- RE Engine GUI parser (GUIR magic at offset 4, e.g. version 620035 = 0x97603) ----
+// Layout: header (u64 offsets) -> node table (guid, name, class, child list, clip list) -> element records.
+// An element is a 0x70-byte header (guid, template-node guid, ..., name/class/attr pointers) followed by a list of 32-byte
+// reflective attributes {u32 type, u32 flag, u64 name, u64 value, u64 hash}. An element's children are the child list of the
+// node whose guid equals the element's template guid, so one template can be instanced under several parents.
+const isREGUI=ab=>ab.byteLength>0x60&&new DataView(ab).getUint32(4,true)===0x52495547;
+function parseREGUI(ab){
+  const dv=new DataView(ab),u8=new Uint8Array(ab),N=u8.length;
+  const U32=o=>dv.getUint32(o,true),I32=o=>dv.getInt32(o,true),F32=o=>dv.getFloat32(o,true),U64=o=>U32(o)+U32(o+4)*4294967296;
+  const hex=o=>{let s='';for(let i=0;i<16;i++)s+=u8[o+i].toString(16).padStart(2,'0');return s;};
+  const ws=o=>{let e=o;while(e+1<N&&(u8[e]||u8[e+1]))e+=2;return new TextDecoder('utf-16le').decode(u8.subarray(o,e));};
+  const cs=o=>{let e=o;while(e<N&&u8[e])e++;return new TextDecoder().decode(u8.subarray(o,e));};
+  const fl=(o,n)=>{const a=[];for(let i=0;i<n;i++)a.push(F32(o+i*4));return a;};
+  const val=(t,b)=>{try{const v=U64(b);
+    switch(t){
+      case 5:case 6:case 7:return I32(b);
+      case 10:return dv.getFloat64(b,true);
+      case 13:case 32:return ws(v);
+      case 14:return cs(v);
+      case 21:case 31:return fl(v,2);
+      case 22:return fl(v,3);
+      case 27:case 28:case 43:return fl(v,4);
+      case 24:return [u8[v],u8[v+1],u8[v+2],u8[v+3]];
+      case 34:return null;
+      default:return U32(b);
+    }}catch(e){return null;}};
+  const nn=U64(0x40); if(nn>100000||U64(0x38)>=N) throw new Error('Unsupported GUIR layout');
+  const nodes=new Map();
+  for(let i=0;i<nn;i++){const p=U64(0x48+8*i),a=U64(p+0x20),c=U64(a),ch=[];for(let k=0;k<c&&k<5000;k++)ch.push(U64(a+8+8*k));nodes.set(hex(p),ch);}
+  const isEl=p=>{if(p+0x70>N)return false;const c=U64(p+0x38);return c>0&&c<N-8&&cs(c).startsWith('via.gui.');};
+  const els=new Map(),order=[];
+  const rd=(ptr,m)=>{const n=U64(ptr);for(let i=0;i<n&&i<1000;i++){const b=ptr+8+i*32;m.set(cs(U64(b+8)),val(U32(b),b+16));}return n;};
+  let p=U64(0x38);
+  while(isEl(p)&&order.length<100000){
+    const P=new Map(),B=new Map(); rd(U64(p+0x40),P); const bp=U64(p+0x50), n2=rd(bp,B);
+    if(!P.has('Visible')&&B.has('Visible')) P.set('Visible',B.get('Visible')); // state-bound default
+    els.set(p,{index:order.length,name:P.get('Name')||'',type:cs(U64(p+0x38)),P,kids:[],tmpl:hex(p+16),at:p});
+    order.push(p); p=bp+8+32*n2;
+  }
+  if(!order.length) throw new Error('No GUI elements found');
+  for(const e of els.values()) e.kids=(nodes.get(e.tmpl)||[]).map(o=>els.get(o)).filter(Boolean);
+  const root=els.get(order[0]), sc=root.P.get('ScreenSize');
+  const elements=order.map(o=>els.get(o)), textures=[], tid=new Map();
+  for(const e of elements){const u=e.P.get('UVSequence'); if(u&&!tid.has(u)){tid.set(u,textures.length+1);textures.push({index:textures.length,id:textures.length+1,meta:0,width:0,height:0,path:u,name:'',re:true});}}
+  return {header:{viewW:sc&&sc[0]>0?sc[0]:1920,viewH:sc&&sc[1]>0?sc[1]:1080,re:true,version:U32(0)},animations:[],sequences:[],objects:[],instances:[],textures,root,elements};
+}
+class ReDoc{
+  constructor(name,G){this.name=name;this.G=G;this.re=true;this.hidden=new Set();}
+  seqsOf(){return [];} animById(){return undefined;} instAnimTarget(){return null;} instancesPlaying(){return [];} seqLength(){return 0;} keyFrames(){return [];}
+  layerList(){const out=[],seen=new Set();const rec=(e,d)=>{if(seen.has(e.index)||d>64)return;seen.add(e.index);out.push({o:e,d});e.kids.forEach(k=>rec(k,d+1));};rec(this.G.root,0);return out;}
+}
+
+// ---- engine: animation evaluation + canvas renderer ----
+const EPS=1.1920929e-7, DEG=Math.PI/180;
+const ident=()=>({xx:1,xy:0,yx:0,yy:1,tx:0,ty:0});
+const apply=(m,x,y)=>[x*m.xx+y*m.yx+m.tx, x*m.xy+y*m.yy+m.ty];
+function concat(a,b){
+  return {xx:b.xx*a.xx+b.yx*a.xy, xy:b.xy*a.xx+b.yy*a.xy,
+          yx:b.xx*a.yx+b.yx*a.yy, yy:b.xy*a.yx+b.yy*a.yy,
+          tx:b.xx*a.tx+b.yx*a.ty+b.tx, ty:b.xy*a.tx+b.yy*a.ty+b.ty};
+}
+function composeTransform(P,parent){
+  if(!P.has('PosX')) return parent;
+  const px=P.get('PosX')||0, py=P.get('PosY')||0;
+  let rot=0; if(P.has('Rotation')) rot=P.get('Rotation'); else if(P.has('RotationZ')) rot=P.get('RotationZ');
+  // RotationY / RotationX turn the object about its own Y / X axis. Without perspective that is a flat squash by cos(angle)
+  // (it flips the sprite past 90°), applied before the Z rotation.
+  const ryv=P.has('RotationY')?(P.get('RotationY')||0):0, rxv=P.has('RotationX')?(P.get('RotationX')||0):0;
+  const cyaw=ryv?Math.cos(ryv*DEG):1, cpit=rxv?Math.cos(rxv*DEG):1;
+  const sx=P.has('SclX')?P.get('SclX'):1, sy=P.has('SclY')?P.get('SclY'):1;
+  const refPos=P.has('ReferencePosition')?!!P.get('ReferencePosition'):true;
+  const refRot=P.has('ReferenceRotation')?!!P.get('ReferenceRotation'):true;
+  const rsx=P.has('ReferenceScaleX')?P.get('ReferenceScaleX'):3, rsy=P.has('ReferenceScaleY')?P.get('ReferenceScaleY'):3;
+  const psx=Math.hypot(parent.xx,parent.xy), psy=Math.hypot(parent.yx,parent.yy);
+  const ref=ident();
+  if(refPos){ref.tx=parent.tx;ref.ty=parent.ty;}
+  if(refRot){
+    if(psx>=EPS){ref.xx=parent.xx/psx;ref.xy=parent.xy/psx;} else {ref.xx=parent.xx;ref.xy=parent.xy;}
+    if(psy>=EPS){ref.yx=parent.yx/psy;ref.yy=parent.yy/psy;} else {ref.yx=parent.yx;ref.yy=parent.yy;}
+  }
+  const toPos=t=>t===1||t===3, toSize=t=>t===2||t===3;
+  const szx=(toSize(rsx)?psx:1)*sx*cyaw, szy=(toSize(rsy)?psy:1)*sy*cpit;
+  const pcx=toPos(rsx)?psx:1, pcy=toPos(rsy)?psy:1;
+  const c=Math.cos(rot*DEG), s=Math.sin(rot*DEG);
+  const local={xx:c*szx,xy:s*szx,yx:-s*szy,yy:c*szy,tx:px*pcx,ty:py*pcy};
+  return concat(local,ref);
+}
+function controlRect(cp,w,h){
+  const hz=cp&3, vt=(cp>>2)&3;
+  const x0=hz===1?-w/2:hz===2?-w:0, y0=vt===1?-h/2:vt===2?-h:0;
+  return [x0,y0,x0+w,y0+h];
+}
+const ALIGN_ANCHOR=(a,w,h)=>[[0,0],[0,0],[w/2,0],[w,0],[0,h/2],[w/2,h/2],[w,h/2],[0,h],[w/2,h],[w,h]][a]||[0,0];
+
+function hermiteCurve(c,x){
+  const X=c.x,Y=c.y; if(x<=X[0]) return Y[0];
+  if(x>=1){for(let i=0;i<8;i++) if(X[i]===1) return Y[i];}
+  let n=0; for(let i=1;i<8;i++){ if(X[i]>x){n=i-1;break;} }
+  const dx=X[n+1]-X[n]; let dy;
+  if(n===0) dy=Y[n+1]-Y[n]; else {const dx0=X[n]-X[n-1],dy0=Y[n]-Y[n-1]; dy=(Y[n+1]-((1-dx/dx0)*dy0+Y[n-1]))*0.5;}
+  let _dy; if(X[n+1]===1||n>5) _dy=Y[n+1]-Y[n]; else {const dx1=X[n+2]-X[n+1],dy1=Y[n+2]-Y[n+1]; _dy=((dx/dx1)*dy1+Y[n+1]-Y[n])*0.5;}
+  const r=(x-X[n])/dx, rsq=r*r, rcb=rsq*r;
+  return (2*(Y[n]-Y[n+1])+dy+_dy)*rcb+(3*(Y[n+1]-Y[n])-dy-dy-_dy)*rsq+r*dy+Y[n];
+}
+function ease(mode,r,key){
+  switch(mode){
+    case 3: return r;
+    case 6: return r*r;
+    case 7: return 1-(1-r)*(1-r);
+    case 5: case 8: return key.curve?hermiteCurve(key.curve,r):r*r*(3-2*r);
+    default: return null;
+  }
+}
+function evalParam(G,p,f){
+  const n=p.values.length; if(!n) return undefined;
+  const keys=G.keys.slice(p.keyIndex,p.keyIndex+n);
+  if(n===1||f<=keys[0].frame) return p.values[0];
+  let i=0; for(let k=0;k<n;k++){ if(keys[k].frame<=f) i=k; else break; }
+  if(i>=n-1) return p.values[n-1];
+  const a=p.values[i], b=p.values[i+1], k0=keys[i], k1=keys[i+1];
+  const span=k1.frame-k0.frame; if(span<=0) return b;
+  const e=ease(k0.mode,(f-k0.frame)/span,k0);
+  if(e===null) return a;
+  if(typeof a==='number' && (p.type===2||p.type===15)) return a+(b-a)*e;
+  if(Array.isArray(a)) return a.map((v,j)=>v+(b[j]-v)*e);
+  return a;
+}
+function objFrame(os,t){
+  if(!os||!os.frameCount) return 0;
+  if(t<=os.frameCount) return t;
+  if((os.attr&1) && os.frameCount>os.loopStart){const len=os.frameCount-os.loopStart; return os.loopStart+((t-os.loopStart)%len);}
+  return os.frameCount;
+}
+
+class GuiDoc{
+  constructor(name,G){
+    this.name=name; this.G=G; this.hidden=new Set(); this._base=new Map(); this._ext=new Map();
+    const I=G.instances; this.parent=new Array(I.length).fill(-1);
+    I.forEach((inst,i)=>{let j=inst.child; while(j>=0&&j<I.length){this.parent[j]=i;j=I[j].next;}});
+    this.roots=I.map((_,i)=>i).filter(i=>this.parent[i]<0);
+  }
+  seqsOf(a){return this.G.sequences.slice(a.sequenceIndex,a.sequenceIndex+a.sequenceNum);}
+  animById(id){return this.G.animations.find(a=>a.id===id);}
+  baseMap(obj){
+    let m=this._base.get(obj); if(!m){m=new Map();for(const p of this.G.initParamsOf(obj)) m.set(p.name,p.value);this._base.set(obj,m);} return m;
+  }
+  ext(obj){let e=this._ext.get(obj); if(e===undefined){e=this.G.readExtend(obj);this._ext.set(obj,e);} return e;}
+  resolve(obj,seqLocal,t){
+    const G=this.G, P=new Map(this.baseMap(obj));
+    const os=G.objSeqs[obj.objSeqIndex+seqLocal];
+    if(os){
+      for(let i=0;i<os.initNum;i++){const p=G.initParams[os.initIndex+i]; if(p) P.set(p.name,p.value);}
+      const f=objFrame(os,t);
+      for(let i=0;i<os.paramNum;i++){const p=G.params[os.paramIndex+i]; if(!p) continue; const v=evalParam(G,p,f); if(v!==undefined) P.set(p.name,v);}
+    }
+    return P;
+  }
+  // Local clock of a child animation. The child starts from frame 0 whenever its ChildSequenceId key switches to a different
+  // sequence, and (if ChildAnimPlay is keyed) only starts running once ChildAnimPlay turns on. With no keys it runs from frame 0.
+  childTime(obj,seqLocal,t,P){
+    const G=this.G, os=G.objSeqs[obj.objSeqIndex+seqLocal]; let start=0;
+    if(os) for(let k=0;k<os.paramNum;k++){
+      const p=G.params[os.paramIndex+k]; if(!p||(p.name!=='ChildSequenceId'&&p.name!=='ChildAnimPlay')||!p.values.length) continue;
+      let i=0; for(let q=0;q<p.values.length;q++){ if(G.keys[p.keyIndex+q].frame<=t) i=q; else break; }
+      if(p.name==='ChildAnimPlay'&&!p.values[i]) continue;
+      while(i>0&&p.values[i-1]===p.values[i]) i--;
+      if(i>0) start=Math.max(start,G.keys[p.keyIndex+i].frame);
+    }
+    if(P.has('ChildAnimPlay')&&!P.get('ChildAnimPlay')) return 0;
+    return Math.max(0,t-start);
+  }
+  instParams(i){return this.baseMap(this.G.instances[i]);}
+  instAnimTarget(i){
+    const P=this.instParams(i); const inst=this.G.instances[i];
+    if(inst.type!=='cGUIInstAnimation') return null;
+    const res=P.get('ResourceId'); if(res!==undefined&&res!==0xFFFFFFFF) return {external:true};
+    const a=this.animById(P.get('AnimationId')); if(!a) return null;
+    const seqs=this.seqsOf(a); let sl=seqs.findIndex(s=>s.id===P.get('SequenceId')); if(sl<0) sl=0;
+    return {anim:a,seqLocal:sl};
+  }
+  instWorld(i,view){
+    const chain=[]; for(let j=i;j>=0;j=this.parent[j]) chain.push(j);
+    let w=null;
+    for(let k=chain.length-1;k>=0;k--){
+      const j=chain[k],P=this.instParams(j);
+      if(w===null){const al=P.get('Alignment')||0; const [ax,ay]=ALIGN_ANCHOR(al,view.w,view.h); w={...ident(),tx:ax,ty:ay};}
+      w=composeTransform(P,w);
+    }
+    return w;
+  }
+  instancesPlaying(animId){return this.G.instances.map((x,i)=>i).filter(i=>{const t=this.instAnimTarget(i);return t&&t.anim&&t.anim.id===animId;});}
+  seqLength(anim,seqLocal){
+    const G=this.G; let len=(this.seqsOf(anim)[seqLocal]||{}).frameCount||0;
+    const end=anim.rootObject+anim.objectNum;
+    for(let i=anim.rootObject;i<end&&i<G.objects.length;i++){
+      const o=G.objects[i]; const os=G.objSeqs[o.objSeqIndex+seqLocal]; if(os&&os.frameCount>len) len=os.frameCount;
+    }
+    return len;
+  }
+  keyFrames(anim,seqLocal){
+    const G=this.G,out=new Set(); const end=anim.rootObject+anim.objectNum;
+    for(let i=anim.rootObject;i<end&&i<G.objects.length;i++){
+      const o=G.objects[i]; const os=G.objSeqs[o.objSeqIndex+seqLocal]; if(!os) continue;
+      for(let k=0;k<os.paramNum;k++){const p=G.params[os.paramIndex+k]; if(!p) continue; for(let q=0;q<p.values.length;q++) out.add(G.keys[p.keyIndex+q].frame);}
+    }
+    return [...out].sort((a,b)=>a-b);
+  }
+}
+
+const baseName=s=>String(s||'').split(/[\\/]/).pop().replace(/\.(tex|rtex|png|dds|jpg|jpeg|webp|uvs)$/i,'').replace(/(__\d+_|\s*\(\d+\)|_copy\d*)$/i,'').toLowerCase(); // also strips download suffixes like __1_ or (1)
+function texKeys(tex){
+  const b=baseName(tex.path), n=baseName(tex.name), ks=[b];
+  if(/_nomip$/.test(b)) ks.push(b.replace(/_nomip$/,'')); if(/^uv_/.test(b)) ks.push(b.replace(/^uv_/,'')); ks.push(n); return ks.filter(Boolean);
+}
+const GRAD_KEYS=['VertexColorLeft','VertexColorRight','VertexColorUp','VertexColorDown'];
+class Renderer{
+  constructor(makeCanvas){this.makeCanvas=makeCanvas;this.images=new Map();this.manual=new Map();this._tint=new Map();this._bake=new Map();this._imgId=0;}
+  addImage(key,img){img.__id=++this._imgId; this.images.set(key.toLowerCase(),img); this._tint.clear(); this._bake.clear();}
+  resolveTexture(doc,tex){
+    const mk=doc.name+'#'+tex.id; if(this.manual.has(mk)){const i=this.images.get(this.manual.get(mk)); if(i) return i;}
+    for(const k of texKeys(tex)){const i=this.images.get(k); if(i) return i;}
+    return null;
+  }
+  tinted(img,sx,sy,sw,sh,r,g,b){
+    const key=img.__id+'|'+sx+','+sy+','+sw+','+sh+'|'+r+','+g+','+b; let c=this._tint.get(key); if(c) return c;
+    const w=Math.max(1,Math.ceil(sw)),h=Math.max(1,Math.ceil(sh)); c=this.makeCanvas(w,h); const x=c.getContext('2d');
+    x.drawImage(img,sx,sy,sw,sh,0,0,w,h); x.globalCompositeOperation='multiply'; x.fillStyle=`rgb(${r},${g},${b})`; x.fillRect(0,0,w,h);
+    x.globalCompositeOperation='destination-in'; x.drawImage(img,sx,sy,sw,sh,0,0,w,h);
+    if(this._tint.size>600) this._tint.clear(); this._tint.set(key,c); return c;
+  }
+  collectAnim(doc,anim,seqLocal,t,world,tint,ctx,items,stack,instPrio,depthGuard){
+    const G=doc.G; let idx=anim.rootObject, guard=0;
+    while(idx>=0&&idx<G.objects.length&&guard++<=G.objects.length){
+      this.visit(doc,G.objects[idx],anim,seqLocal,t,world,tint,ctx,items,stack,instPrio,depthGuard); idx=G.objects[idx].next;
+    }
+  }
+  visit(doc,obj,anim,seqLocal,t,parentWorld,parentTint,ctx,items,stack,instPrio,depth){
+    if(depth>64) return; const G=doc.G;
+    const P=doc.resolve(obj,seqLocal,t);
+    const vis=P.has('Visible')?!!P.get('Visible'):true;
+    const state={obj,visible:vis};
+    ctx.states.push(state);
+    if(!vis) return;
+    const world=composeTransform(P,parentWorld);
+    let tint=parentTint;
+    if(obj.type==='cGUIObjColorAdjust'&&P.has('ColorScale')){const c=P.get('ColorScale');tint=tint.map((v,i)=>v*c[i]);}
+    const hiddenByUser=doc.hidden.has(obj.index);
+    const prio=(P.get('Priority')||0);
+    const mk=(kind,extra)=>{ if(hiddenByUser) return; items.push({kind,obj,P,world,tint,prio,instPrio,order:items.length,doc,...extra}); };
+    switch(obj.type){
+      case 'cGUIObjTexture': case 'cGUIObjPolygon': mk('quad'); break;
+      case 'cGUIObjTextureSet': mk('set'); break;
+      case 'cGUIObjChildAnimationRoot': {
+        const e=doc.ext(obj); if(!e||e.animationId<0||e.resourceId>=0) break;
+        const ca=doc.animById(e.animationId); if(!ca||stack.includes(ca.id)) break;
+        const seqs=doc.seqsOf(ca); const wanted=P.has('ChildSequenceId')?P.get('ChildSequenceId'):seqs[0]?.id;
+        let sl=seqs.findIndex(s=>s.id===wanted); if(sl<0) sl=0;
+        const ct=doc.childTime(obj,seqLocal,t,P);
+        stack.push(ca.id); this.collectAnim(doc,ca,sl,ct,world,tint,ctx,items,stack,instPrio,depth+1); stack.pop();
+      } break;
+      case 'cGUIObjRoot': case 'cGUIObjNull': case 'cGUIObjHitRect': case 'cGUIObjColorAdjust': break;
+      default: if(P.has('FontSize')) mk('text'); break;
+    }
+    let c=obj.child, guard=0;
+    while(c>=0&&c<G.objects.length&&guard++<=G.objects.length){ this.visit(doc,G.objects[c],anim,seqLocal,t,world,tint,ctx,items,stack,instPrio,depth+1); c=G.objects[c].next; }
+  }
+  render(ctx2d,doc,target,t,view,opts){
+    if(doc.re) return this.renderRE(ctx2d,doc,view,opts);
+    const G=doc.G, vs={w:G.header.viewW,h:G.header.viewH};
+    const C={states:[],bounds:null,missing:new Map(),boxes:[]}; const items=[];
+    if(target.mode==='scene'){
+      const walk=(i,parentW)=>{
+        const P=doc.instParams(i); if(P.has('Visible')&&!P.get('Visible')) return;
+        let w=parentW===null?(()=>{const [ax,ay]=ALIGN_ANCHOR(P.get('Alignment')||0,vs.w,vs.h);return {...ident(),tx:ax,ty:ay};})():parentW;
+        w=composeTransform(P,w);
+        const tg=doc.instAnimTarget(i);
+        if(tg&&tg.anim) this.collectAnim(doc,tg.anim,tg.seqLocal,t,w,[1,1,1,1],C,items,[tg.anim.id],P.get('Priority')||0,0);
+        let c=G.instances[i].child,g=0; while(c>=0&&c<G.instances.length&&g++<=G.instances.length){walk(c,w);c=G.instances[c].next;}
+      };
+      for(const r of doc.roots) walk(r,null);
+    } else {
+      let w; if(target.placement==='instance'&&target.inst>=0) w=doc.instWorld(target.inst,vs); else w={...ident(),tx:vs.w/2,ty:vs.h/2};
+      const P=target.inst>=0&&target.placement==='instance'?doc.instParams(target.inst):new Map();
+      this.collectAnim(doc,target.anim,target.seqLocal,t,w,[1,1,1,1],C,items,[target.anim.id],P.get('Priority')||0,0);
+    }
+    items.sort((a,b)=>a.instPrio-b.instPrio||a.prio-b.prio||a.order-b.order);
+    for(const it of items) this.drawItem(ctx2d,doc,it,view,opts,C);
+    return C;
+  }
+  // RE Engine layout: Position / Rotation(Z) / Scale compose down the element tree, ColorScale and Visible inherit.
+  renderRE(ctx,doc,view,opts){
+    const C={states:[],bounds:null,missing:new Map(),boxes:[]};
+    const visit=(el,pm,tint,depth)=>{
+      if(depth>64) return; const P=el.P, vis=!(P.has('Visible')&&!P.get('Visible'));
+      C.states.push({obj:el,visible:vis}); if(!vis) return;
+      const pos=P.get('Position')||[0,0,0], sc=P.get('Scale')||[1,1,1], r=((P.get('Rotation')||[0,0,0])[2]||0)*DEG, c=Math.cos(r), s=Math.sin(r);
+      const w=concat({xx:c*sc[0],xy:s*sc[0],yx:-s*sc[1],yy:c*sc[1],tx:pos[0],ty:pos[1]},pm);
+      const cl=P.get('ColorScale'), t=cl?tint.map((v,i)=>v*(cl[i]==null?1:cl[i])):tint;
+      if(!doc.hidden.has(el.index)) this.drawRE(ctx,doc,el,w,t,view,opts,C);
+      [...el.kids].sort((a,b)=>(a.P.get('Priority')||0)-(b.P.get('Priority')||0)).forEach(k=>visit(k,w,t,depth+1));
+    };
+    visit(doc.G.root,ident(),[1,1,1,1],0);
+    return C;
+  }
+  drawRE(ctx,doc,el,w,tint,view,opts,C){
+    const P=el.P, T=el.type.replace('via.gui.',''), isText=T==='Text';
+    const sz=isText?P.get('RegionSize'):P.get('Size'); if(!sz||!(sz[0]&&sz[1])) return;
+    const col=P.get('Color')||[255,255,255,255];
+    const cp=String(P.get('ControlPoint')||'LeftTop'), hz=/^Center/.test(cp)?1:/^Right/.test(cp)?2:0, vt=/Top$/.test(cp)?0:/Bottom$/.test(cp)?2:1;
+    const cr=controlRect(hz|(vt<<2),sz[0],sz[1]);
+    const alpha=Math.max(0,Math.min(1,(col[3]/255)*tint[3])), rgb=[col[0]*tint[0],col[1]*tint[1],col[2]*tint[2]];
+    this.grow(C,w,cr[0],cr[1],cr[2],cr[3],{obj:el},alpha>0.003&&(!isText||opts.text!==false));
+    const smooth=!opts.pixelated, bt=String(P.get('BlendType')||'');
+    ctx.save(); this.setM(ctx,view,w);
+    ctx.imageSmoothingEnabled=smooth; ctx.imageSmoothingQuality='high'; ctx.globalAlpha=alpha;
+    ctx.globalCompositeOperation=/add/i.test(bt)?'lighter':/mul/i.test(bt)?'multiply':'source-over';
+    const lw=1/(view.k*Math.hypot(w.xx,w.xy)||1);
+    if(T==='Rect'){ ctx.fillStyle=`rgb(${rgb.map(Math.round)})`; ctx.fillRect(cr[0],cr[1],sz[0],sz[1]); }
+    else if(isText){
+      if(opts.text!==false){
+        const fs=(P.get('FontSize')||[24])[0], la=String(P.get('LetterAlignment')||'LeftTop');
+        const ha=/^Center/.test(la)?1:/^Right/.test(la)?2:0, vb=/Top$/.test(la)?'top':/Bottom$/.test(la)?'bottom':'middle';
+        ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+        ctx.fillStyle='rgba(90,160,255,0.10)'; ctx.fillRect(cr[0],cr[1],sz[0],sz[1]);
+        ctx.strokeStyle='rgba(120,185,255,0.55)'; ctx.lineWidth=lw; ctx.setLineDash([5*lw,4*lw]); ctx.strokeRect(cr[0],cr[1],sz[0],sz[1]); ctx.setLineDash([]);
+        ctx.font=`${fs}px "Noto Sans","Segoe UI",system-ui,sans-serif`; ctx.textBaseline=vb; ctx.textAlign=ha===1?'center':ha===2?'right':'left';
+        const tx=ha===1?cr[0]+sz[0]/2:ha===2?cr[2]:cr[0], ty=vb==='top'?cr[1]:vb==='bottom'?cr[3]:cr[1]+sz[1]/2;
+        ctx.fillStyle=`rgba(${rgb.map(Math.round)},${alpha})`; ctx.shadowColor='rgba(0,0,0,0.6)'; ctx.shadowBlur=2/view.k;
+        ctx.save(); ctx.beginPath(); ctx.rect(cr[0],cr[1],sz[0],sz[1]); ctx.clip(); ctx.fillText(P.get('Message')||'Sample text',tx,ty); ctx.restore();
+      }
+    } else {
+      const tx=doc.G.textures.find(x=>x.path===P.get('UVSequence')), img=tx?this.resolveTexture(doc,tx):null;
+      if(img){
+        const [r,g,b]=rgb.map(Math.round), src=(r<255||g<255||b<255)?this.tinted(img,0,0,img.width,img.height,r,g,b):img;
+        ctx.drawImage(src,cr[0],cr[1],sz[0],sz[1]);
+      } else {
+        if(tx) C.missing.set(tx.id,tx);
+        ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+        ctx.fillStyle='rgba(255,70,120,0.18)'; ctx.fillRect(cr[0],cr[1],sz[0],sz[1]);
+        ctx.strokeStyle='rgba(255,70,120,0.85)'; ctx.lineWidth=lw; ctx.setLineDash([4*lw,3*lw]); ctx.strokeRect(cr[0],cr[1],sz[0],sz[1]);
+      }
+    }
+    ctx.restore();
+  }
+  setM(ctx,view,m){ctx.setTransform(view.k*m.xx,view.k*m.xy,view.k*m.yx,view.k*m.yy,view.k*m.tx+view.ox,view.k*m.ty+view.oy);}
+  // cb=false: keep the hover box but leave the item out of the content bounds (invisible / hidden placeholders)
+  grow(C,m,x0,y0,x1,y1,it,cb=true){
+    const pts=[apply(m,x0,y0),apply(m,x1,y0),apply(m,x1,y1),apply(m,x0,y1)];
+    if(cb) for(const [x,y] of pts){ if(!C.bounds) C.bounds=[x,y,x,y]; else {C.bounds[0]=Math.min(C.bounds[0],x);C.bounds[1]=Math.min(C.bounds[1],y);C.bounds[2]=Math.max(C.bounds[2],x);C.bounds[3]=Math.max(C.bounds[3],y);} }
+    C.boxes.push({obj:it.obj,pts});
+  }
+  blendOp(b){return (b===3||b===5)?'lighter':b===4?'multiply':'source-over';}
+  drawSprite(ctx,img,tex,srcRect,dst,col,it,view,smooth){
+    const fx=img.width/(tex.width||img.width), fy=img.height/(tex.height||img.height);
+    let [u0,v0,u1,v1]=srcRect; const flipX=u1<u0, flipY=v1<v0;
+    let sx=Math.min(u0,u1)*fx, sy=Math.min(v0,v1)*fy, sw=Math.abs(u1-u0)*fx, sh=Math.abs(v1-v0)*fy;
+    sx=Math.max(0,sx); sy=Math.max(0,sy); sw=Math.min(sw,img.width-sx); sh=Math.min(sh,img.height-sy);
+    if(sw<=0||sh<=0) return;
+    const dw=dst[2]-dst[0], dh=dst[3]-dst[1]; if(!dw||!dh) return;
+    let src=img,ssx=sx,ssy=sy,ssw=sw,ssh=sh;
+    const [r,g,b]=[Math.round(col[0]),Math.round(col[1]),Math.round(col[2])];
+    if(r<255||g<255||b<255){src=this.tinted(img,sx,sy,sw,sh,r,g,b);ssx=0;ssy=0;ssw=src.width;ssh=src.height;}
+    ctx.save();
+    ctx.translate(dst[0]+dw/2,dst[1]+dh/2); ctx.scale(flipX?-1:1,flipY?-1:1);
+    ctx.drawImage(src,ssx,ssy,ssw,ssh,-dw/2,-dh/2,dw,dh);
+    ctx.restore();
+  }
+  // Quads with VertexColorLeft/Right (horizontal) and/or VertexColorUp/Down (vertical) edge colours: rendered via a
+  // temporary canvas, colour gradient multiplied in, then the alpha gradient applied.
+  drawGradientQuad(ctx,world,view,P,cr,sz,rgb,smooth,paint){
+    const s=Math.max(0.25,Math.min(4,view.k*Math.hypot(world.xx,world.xy)||1));
+    const tw=Math.max(1,Math.ceil(sz[0]*s)), th=Math.max(1,Math.ceil(sz[1]*s));
+    const tc=this.makeCanvas(tw,th), tg=tc.getContext('2d'); tg.imageSmoothingEnabled=smooth; tg.imageSmoothingQuality='high';
+    paint(tg,[0,0,tw,th],rgb);
+    const W=[255,255,255,255], rgbs=c=>`rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`, rgba=c=>`rgba(255,255,255,${Math.max(0,Math.min(1,c[3]/255))})`;
+    const edges=[];
+    if(P.has('VertexColorLeft')||P.has('VertexColorRight')) edges.push([P.get('VertexColorLeft')||W,P.get('VertexColorRight')||W,0,0,tw,0]);
+    if(P.has('VertexColorUp')||P.has('VertexColorDown')) edges.push([P.get('VertexColorUp')||W,P.get('VertexColorDown')||W,0,0,0,th]);
+    tg.globalCompositeOperation='multiply';
+    for(const [a,b,x0,y0,x1,y1] of edges){const g=tg.createLinearGradient(x0,y0,x1,y1); g.addColorStop(0,rgbs(a)); g.addColorStop(1,rgbs(b)); tg.fillStyle=g; tg.fillRect(0,0,tw,th);}
+    tg.globalCompositeOperation='destination-in'; paint(tg,[0,0,tw,th],[255,255,255]); // restore the sprite's own alpha shape
+    for(const [a,b,x0,y0,x1,y1] of edges){const g=tg.createLinearGradient(x0,y0,x1,y1); g.addColorStop(0,rgba(a)); g.addColorStop(1,rgba(b)); tg.fillStyle=g; tg.fillRect(0,0,tw,th);}
+    ctx.drawImage(tc,0,0,tw,th,cr[0],cr[1],sz[0],sz[1]);
+  }
+  drawItem(ctx,doc,it,view,opts,C){
+    const {P,world,obj}=it, G=doc.G;
+    const col=P.get('VertexColor')||P.get('Color')||[255,255,255,255];
+    const tint=it.tint||[1,1,1,1];
+    const alpha=Math.max(0,Math.min(1,(col[3]/255)*tint[3]));
+    const cb=alpha>0.003;
+    const rgb=[col[0]*tint[0],col[1]*tint[1],col[2]*tint[2]];
+    const blend=P.has('BlendState')?P.get('BlendState'):1;
+    const smooth=opts.pixelated?false:!((P.get('SamplerState')||0)>=2);
+    ctx.save(); this.setM(ctx,view,world);
+    ctx.globalAlpha=alpha; ctx.globalCompositeOperation=this.blendOp(blend); ctx.imageSmoothingEnabled=smooth; ctx.imageSmoothingQuality='high';
+    const missing=(tex)=>{ C.missing.set(tex.id,tex); };
+    const placeholder=(r)=>{
+      ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+      ctx.fillStyle='rgba(255,70,120,0.18)'; ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
+      ctx.strokeStyle='rgba(255,70,120,0.85)'; ctx.lineWidth=1/(view.k*Math.hypot(world.xx,world.xy)||1);
+      ctx.setLineDash([4/view.k,3/view.k]); ctx.strokeRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
+    };
+    if(it.kind==='quad'){
+      const isTex=obj.type==='cGUIObjTexture';
+      const tex=isTex?G.textures.find(x=>x.id===P.get('Texture')):null;
+      const img=tex?this.resolveTexture(doc,tex):null;
+      let rect=P.get('mTextureRect'); let size=P.get('Size');
+      const tw=tex?tex.width:1, th=tex?tex.height:1;
+      if(!rect) rect=[0,0,tw,th];
+      const sz=size?[size[0],size[1]]:[Math.abs(rect[2]-rect[0]),Math.abs(rect[3]-rect[1])];
+      if(sz[0]&&sz[1]&&(!isTex||tex)){
+        const cr=controlRect(P.get('ControlPoint')||0,sz[0],sz[1]);
+        this.grow(C,world,cr[0],cr[1],cr[2],cr[3],it,cb);
+        const tiling=isTex?(P.get('Tiling')||0):0;
+        const grad=GRAD_KEYS.some(k=>P.has(k))&&!tiling;
+        if(isTex&&!img){ missing(tex); placeholder(cr); }
+        else if(grad){
+          const paint=isTex?(g,d,c)=>this.drawSprite(g,img,tex,rect,d,c,it,view,smooth):(g,d,c)=>{g.fillStyle=`rgb(${c.map(Math.round)})`;g.fillRect(d[0],d[1],d[2]-d[0],d[3]-d[1]);};
+          this.drawGradientQuad(ctx,world,view,P,cr,sz,rgb,smooth,paint);
+        }
+        else if(isTex){
+          if(tiling){
+            const tw2=Math.max(Math.abs(rect[2]-rect[0]),1),th2=Math.max(Math.abs(rect[3]-rect[1]),1);
+            const nx=Math.min(Math.ceil(sz[0]/tw2),200),ny=Math.min(Math.ceil(sz[1]/th2),200);
+            ctx.beginPath();ctx.rect(cr[0],cr[1],sz[0],sz[1]);ctx.clip();
+            for(let y=0;y<ny;y++)for(let x=0;x<nx;x++) this.drawSprite(ctx,img,tex,rect,[cr[0]+x*tw2,cr[1]+y*th2,cr[0]+(x+1)*tw2,cr[1]+(y+1)*th2],rgb,it,view,smooth);
+          } else this.drawSprite(ctx,img,tex,rect,cr,rgb,it,view,smooth);
+        } else { ctx.fillStyle=`rgb(${rgb.map(Math.round)})`; ctx.fillRect(cr[0],cr[1],sz[0],sz[1]); }
+      }
+    } else if(it.kind==='set'){
+      const tex=G.textures.find(x=>x.id===P.get('Texture')); const e=doc.ext(obj);
+      if(tex&&e&&G.vertices){
+        const img=this.resolveTexture(doc,tex); const V=G.vertices; const S=6;
+        const quads=[]; let ux0=1e9,uy0=1e9,ux1=-1e9,uy1=-1e9;
+        for(let q=0;q<e.count;q++){
+          const b=(e.vertexIndex+q*6)*S; if(b+3*S+5>=V.length) break;
+          const lt=[V[b],V[b+1],V[b+4],V[b+5]], rb=[V[b+3*S],V[b+3*S+1],V[b+3*S+4],V[b+3*S+5]];
+          const dst=[lt[0],lt[1],rb[0],rb[1]];
+          ux0=Math.min(ux0,dst[0],dst[2]);uy0=Math.min(uy0,dst[1],dst[3]);ux1=Math.max(ux1,dst[0],dst[2]);uy1=Math.max(uy1,dst[1],dst[3]);
+          const ins=smooth?0.5:0; const du=rb[2]>=lt[2]?1:-1, dv=rb[3]>=lt[3]?1:-1;
+          quads.push({dst,src:[lt[2]-du*ins,lt[3]-dv*ins,rb[2]+du*ins,rb[3]+dv*ins]});
+        }
+        if(quads.length){
+          this.grow(C,world,ux0,uy0,ux1,uy1,it,cb);
+          if(!img){ missing(tex); for(const q of quads) placeholder(q.dst); }
+          else {
+            const key=doc.name+'|'+obj.index+'|'+img.__id+'|'+smooth;
+            let bk=this._bake.get(key);
+            if(!bk){
+              const sc=Math.max(1,img.width/(tex.width||img.width));
+              const ox=Math.floor(ux0), oy=Math.floor(uy0), bw=Math.max(1,Math.ceil((ux1-ox)*sc)), bh=Math.max(1,Math.ceil((uy1-oy)*sc));
+              const cv=this.makeCanvas(bw,bh), bc=cv.getContext('2d'); bc.imageSmoothingEnabled=smooth; bc.imageSmoothingQuality='high';
+              for(const q of quads){
+                bc.save(); bc.translate(-ox*sc,-oy*sc); bc.scale(sc,sc);
+                this.drawSprite(bc,img,tex,q.src,q.dst,[255,255,255],it,view,smooth); bc.restore();
+              }
+              cv.__id=++this._imgId; bk={cv,ox,oy,sc,bw,bh}; if(this._bake.size>300) this._bake.clear(); this._bake.set(key,bk);
+            }
+            let srcc=bk.cv; const [r,g,b]=rgb.map(Math.round);
+            if(r<255||g<255||b<255) srcc=this.tinted(bk.cv,0,0,bk.bw,bk.bh,r,g,b);
+            ctx.drawImage(srcc,0,0,bk.bw,bk.bh,bk.ox,bk.oy,bk.bw/bk.sc,bk.bh/bk.sc);
+          }
+        }
+      }
+    } else if(it.kind==='text'){
+      const size=P.get('Size')||[200,40], fs=(P.get('FontSize')||[24])[0];
+      const cr=controlRect(P.get('ControlPoint')||0,size[0],size[1]);
+      this.grow(C,world,cr[0],cr[1],cr[2],cr[3],it,cb&&opts.text!==false);
+      if(opts.text!==false){
+        ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+        ctx.fillStyle='rgba(90,160,255,0.10)'; ctx.fillRect(cr[0],cr[1],size[0],size[1]);
+        ctx.strokeStyle='rgba(120,185,255,0.55)'; ctx.lineWidth=1/view.k; ctx.setLineDash([5/view.k,4/view.k]); ctx.strokeRect(cr[0],cr[1],size[0],size[1]); ctx.setLineDash([]);
+        const ha=P.get('LetterHAlign')||0;
+        ctx.font=`${fs}px "Noto Sans","Segoe UI",system-ui,sans-serif`; ctx.textBaseline='middle';
+        ctx.textAlign=ha===1?'center':ha===2?'right':'left';
+        const tx=ha===1?cr[0]+size[0]/2:ha===2?cr[2]:cr[0];
+        ctx.fillStyle=`rgba(${rgb.map(Math.round)},${alpha})`; ctx.shadowColor='rgba(0,0,0,0.6)'; ctx.shadowBlur=2/view.k;
+        ctx.save(); ctx.beginPath(); ctx.rect(cr[0],cr[1],size[0],size[1]); ctx.clip();
+        ctx.fillText('Sample text',tx,cr[1]+size[1]/2); ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+}
+
+// ---- zip / webp / file helpers ----
+const CRC32T=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let j=0;j<8;j++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[i]=c;}return t;})();
+function crc32Bytes(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC32T[(c^b[i])&0xFF]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
+function buildZip(files){
+  const enc=new TextEncoder(),local=[],central=[];let offset=0;
+  for(const f of files){
+    const nb=enc.encode(f.name),crc=crc32Bytes(f.data),size=f.data.length;
+    const lh=new Uint8Array(30+nb.length),dv=new DataView(lh.buffer);
+    dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint32(14,crc,true);dv.setUint32(18,size,true);dv.setUint32(22,size,true);dv.setUint16(26,nb.length,true);
+    lh.set(nb,30);local.push(lh,f.data);central.push({nb,crc,size,offset});offset+=lh.length+size;
+  }
+  const cparts=[];let csize=0;
+  for(const c of central){
+    const ch=new Uint8Array(46+c.nb.length),dv=new DataView(ch.buffer);
+    dv.setUint32(0,0x02014b50,true);dv.setUint16(4,20,true);dv.setUint16(6,20,true);dv.setUint32(16,c.crc,true);dv.setUint32(20,c.size,true);dv.setUint32(24,c.size,true);dv.setUint16(28,c.nb.length,true);dv.setUint32(42,c.offset,true);
+    ch.set(c.nb,46);cparts.push(ch);csize+=ch.length;
+  }
+  const end=new Uint8Array(22),dv=new DataView(end.buffer);
+  dv.setUint32(0,0x06054b50,true);dv.setUint16(8,central.length,true);dv.setUint16(10,central.length,true);dv.setUint32(12,csize,true);dv.setUint32(16,offset,true);
+  const out=new Uint8Array(offset+csize+22);let p=0;
+  for(const x of local){out.set(x,p);p+=x.length;}for(const x of cparts){out.set(x,p);p+=x.length;}out.set(end,p);return out;
+}
+function dedupe(list){const seen=new Map();return list.map(f=>{let n=f.name,c=seen.get(n)||0;if(c>0){const d=n.lastIndexOf('.');n=d>=0?n.slice(0,d)+'_'+c+n.slice(d):n+'_'+c;}seen.set(f.name,c+1);return{name:n,data:f.data};});}
+function dlBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),4000);}
+const zipBlob=files=>new Blob([buildZip(dedupe(files))],{type:'application/zip'});
+const pngBytes=c=>new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(x=>r(new Uint8Array(x))),'image/png'));
+async function webpBytes(c,q){
+  const b=await new Promise(r=>c.toBlob(r,'image/webp',q));
+  if(!b||b.type!=='image/webp') throw new Error('This browser cannot encode WebP from a canvas. Use Chrome, Edge, Opera or Brave.');
+  return new Uint8Array(await b.arrayBuffer());
+}
+const u32=n=>[n&255,n>>8&255,n>>16&255,n>>>24&255], u24=n=>[n&255,n>>8&255,n>>16&255];
+const ascii=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
+function cat(a){const n=a.reduce((s,x)=>s+x.length,0),o=new Uint8Array(n);let p=0;for(const x of a){o.set(x,p);p+=x.length;}return o;}
+function chunk(id,data){const n=data.length,o=new Uint8Array(8+n+(n&1));o.set(ascii(id));o.set(u32(n),4);o.set(data,8);return o;}
+function chunksOf(u){const dv=new DataView(u.buffer,u.byteOffset);let p=12;const out={};while(p+8<=u.length){const id=String.fromCharCode(...u.subarray(p,p+4)),n=dv.getUint32(p+4,true);out[id]=u.subarray(p+8,p+8+n);p+=8+n+(n&1);}return out;}
+// Assemble single-frame WebPs into one animated WebP (VP8X + ANIM + ANMF per frame, no blending so transparent pixels replace)
+function muxWebp(parts,w,h,dur,loop){
+  const frames=parts.map(p=>{
+    const ch=chunksOf(p);
+    const img=ch.VP8L?chunk('VP8L',ch.VP8L):cat([ch.ALPH?chunk('ALPH',ch.ALPH):new Uint8Array(0),chunk('VP8 ',ch['VP8 '])]);
+    return chunk('ANMF',cat([Uint8Array.from([0,0,0,0,0,0,...u24(w-1),...u24(h-1),...u24(dur),2]),img]));
+  });
+  const body=cat([ascii('WEBP'),chunk('VP8X',Uint8Array.from([0x12,0,0,0,...u24(w-1),...u24(h-1)])),chunk('ANIM',Uint8Array.from([0,0,0,0,loop?0:1,0])),...frames]);
+  return cat([ascii('RIFF'),Uint8Array.from(u32(body.length)),body]);
+}
+
+// ---- app state ----
+const $=id=>document.getElementById(id);
+const R=new Renderer((w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;});
+const docs=[]; let doc=null, tgt=null, t=0, playing=false, last=0, len=0, hov=-1, pendTex=null;
+const view={k:1,ox:0,oy:0}; const cv=$('cv'), cx=cv.getContext('2d'); let dpr=1, lastC=null, pat=null, layerRows=[], items=[];
+const el=(tag,props,...kids)=>{const e=document.createElement(tag);Object.assign(e,props||{});kids.forEach(k=>e.append(k));return e;};
+const fileBase=n=>n.replace(/\.[^.]+$/,'');
+const safe=s=>String(s).replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'')||'x';
+function note(msg,kind){const s=$('ln');s.style.display='';s.className='status'+(kind?' '+kind:'');s.replaceChildren(el('span',{className:'dot'}),el('span',{textContent:msg}));}
+
+function addGui(name,buf){
+  try{const d=isREGUI(buf)?new ReDoc(name,parseREGUI(buf)):new GuiDoc(name,parseGUI(buf)); const i=docs.findIndex(x=>x.name===name); if(i>=0) docs[i]=d; else docs.push(d);
+    if(d.G.header.compact) $('fps').value=30; // 3DS-era GUIs tick at 30 fps
+    return d;}
+  catch(e){alert(name+': '+e.message);return null;}
+}
+function addImg(name,url){return new Promise(res=>{const im=new Image();im.onload=()=>{R.addImage(baseName(name),im);res();};im.onerror=res;im.src=url;});}
+async function loadFiles(files){
+  let first=null,imgs=false; $('ln').style.display='none';
+  for(const f of files){
+    if(/^image\//.test(f.type)||/\.(png|jpe?g|webp)$/i.test(f.name)){await addImg(f.name,URL.createObjectURL(f));imgs=true;continue;}
+    const b=await f.arrayBuffer(), mg=n=>b.byteLength>n+4?String.fromCharCode(...new Uint8Array(b,n,4)):'';
+    if(isREGUI(b)||/^GUI/.test(mg(0))||/\.gui$/i.test(f.name)){const d=addGui(f.name,b); first=first||d;}
+    else if(mg(4)==='TEAN') note(f.name+': TEAN tree-animation file ('+(b.byteLength>0x24?new DataView(b).getUint32(0x20,true):0)+' RSZ object) with no animation tracks, nothing to render. TEAN playback is not supported.','warn');
+    else note(f.name+': unrecognised file (expected a .gui / GUIR layout or an image).','err');
+  }
+  fillFiles(first||doc); if(imgs) refreshTex();
+}
+function fillFiles(sel){
+  if(!docs.length) return;
+  $('pv').style.display=$('ex').style.display=''; $('docinfo').textContent=docs.length+' GUI file'+(docs.length>1?'s':'');
+  $('fs').replaceChildren(...docs.map((d,i)=>el('option',{value:i,textContent:d.name})));
+  if(sel) $('fs').value=docs.indexOf(sel); pickDoc(); buildItems();
+}
+function pickDoc(){
+  doc=docs[+$('fs').value]; if(!doc) return; const G=doc.G;
+  $('as').replaceChildren(...G.animations.map((a,i)=>el('option',{value:i,textContent:a.name})),el('option',{value:'scene',textContent:doc.re?'* Layout (RE Engine, default state)':'* Scene (all instances)'}));
+  $('as').value=(G.instances.length||doc.re)?'scene':'0'; pickAnim(true);
+}
+function pickAnim(reset){
+  const v=$('as').value;
+  if(v==='scene'){ $('ss').replaceChildren(el('option',{textContent:doc.re?'(static layout)':'(each instance’s own)'})); $('ss').disabled=true; $('ps').disabled=true; }
+  else{
+    const a=doc.G.animations[+v]; $('ss').disabled=false; $('ps').disabled=false;
+    $('ss').replaceChildren(...doc.seqsOf(a).map((s,i)=>el('option',{value:i,textContent:s.name+(s.frameCount?' ('+s.frameCount+'f)':'')})));
+    const ins=doc.instancesPlaying(a.id); if(ins.length){const tg=doc.instAnimTarget(ins[0]); $('ss').value=tg.seqLocal;}
+  }
+  pickSeq(reset);
+}
+function mkTarget(d,ai,sl,place){
+  if(ai==='scene') return {mode:'scene'};
+  const a=d.G.animations[+ai], ins=d.instancesPlaying(a.id);
+  return {mode:'anim',anim:a,seqLocal:sl,placement:ins.length?place:'center',inst:ins.length?ins[0]:-1};
+}
+function pickSeq(reset){
+  tgt=mkTarget(doc,$('as').value,+$('ss').value||0,$('ps').value);
+  computeLen(); if(reset){t=0;} buildLayers(); refreshTex(); ticks(); if(reset) setTimeout(fit,0);
+}
+function eachAnim(d,tg,fn){ if(tg.mode==='scene') d.G.instances.forEach((_,i)=>{const g=d.instAnimTarget(i);if(g&&g.anim)fn(g.anim,g.seqLocal);}); else fn(tg.anim,tg.seqLocal); }
+function tLen(d,tg){let l=0; eachAnim(d,tg,(a,s)=>{l=Math.max(l,d.seqLength(a,s));}); return l;}
+function tKeys(d,tg){const s=new Set(); eachAnim(d,tg,(a,q)=>d.keyFrames(a,q).forEach(k=>s.add(k))); return s;}
+const isAnimated=(d,tg)=>tLen(d,tg)>0&&tKeys(d,tg).size>1;
+function computeLen(){ len=tLen(doc,tgt); $('fr').max=len; $('fr').disabled=!len; if(t>len) t=0; }
+function ticks(){ $('ticks').replaceChildren(...[...tKeys(doc,tgt)].filter(k=>len&&k<=len).map(k=>el('i',{style:'left:'+(k/len*100)+'%'}))); }
+function animObjs(){
+  if(doc.re) return doc.layerList();
+  const G=doc.G; const list=[], seen=new Set();
+  const walk=(a)=>{let g=0;const rec=(i,d)=>{while(i>=0&&i<G.objects.length&&!seen.has(i)&&g++<99999){seen.add(i);const o=G.objects[i];list.push({o,d});rec(o.child,d+1); i=o.next;}}; rec(a.rootObject,0);};
+  if(tgt.mode==='scene') G.animations.forEach(walk); else walk(tgt.anim); return list;
+}
+function buildLayers(){
+  layerRows=animObjs().map(({o,d})=>{
+    const cb=el('input',{type:'checkbox',checked:!doc.hidden.has(o.index),onchange:()=>{cb.checked?doc.hidden.delete(o.index):doc.hidden.add(o.index);}});
+    const r=el('div',{className:'row',onmouseenter:()=>hov=o.index,onmouseleave:()=>hov=-1,title:o.type},cb,el('span',{className:'n',style:'padding-left:'+d*10+'px',textContent:o.name}),el('small',{textContent:o.type.replace('cGUIObj','').replace('via.gui.','')}));
+    return {o,r};});
+  $('ly').replaceChildren(...layerRows.map(x=>x.r));
+}
+function refreshTex(){
+  if(!doc) return;
+  const rows=doc.G.textures.map(tx=>{
+    const im=R.resolveTexture(doc,tx);
+    const b=el('button',{className:'btn btn-sm',textContent:im?'Replace':'Load…',onclick:()=>{pendTex=tx;$('fm').click();}});
+    const dims=tx.re?'UV sequence, image is stretched':tx.synthetic?'id '+tx.id+', not stored in .gui':tx.width+'×'+tx.height;
+    return el('div',{className:'row',title:tx.path},el('span',{className:'n',textContent:(baseName(tx.path)||tx.name)+' ('+dims+')'}),el('small',{className:im?'ok':'bad',textContent:im?'loaded '+im.width+'×'+im.height:'missing'}),b);});
+  $('tx').replaceChildren(...(rows.length?rows:[el('div',{className:'hint',textContent:'This file uses no textures.'})]));
+}
+$('fm').onchange=async e=>{const f=e.target.files[0]; if(!f||!pendTex) return; const key='manual:'+doc.name+'#'+pendTex.id; await addImg(key,URL.createObjectURL(f)); R.manual.set(doc.name+'#'+pendTex.id,key); refreshTex(); e.target.value='';};
+
+// ---- preview view ----
+function resize(){const r=cv.parentElement.getBoundingClientRect();dpr=window.devicePixelRatio||1;cv.width=Math.max(1,r.width*dpr);cv.height=Math.max(1,r.height*dpr);}
+function fit(){
+  if(!doc) return; resize(); const vs=doc.G.header; let b=[0,0,vs.viewW,vs.viewH];
+  if(lastC&&lastC.bounds){const c=lastC.bounds;b=[Math.min(b[0],c[0]),Math.min(b[1],c[1]),Math.max(b[2],c[2]),Math.max(b[3],c[3])];}
+  const m=24*dpr, k=Math.min((cv.width-2*m)/(b[2]-b[0]),(cv.height-2*m)/(b[3]-b[1]));
+  view.k=k; view.ox=(cv.width-(b[2]-b[0])*k)/2-b[0]*k; view.oy=(cv.height-(b[3]-b[1])*k)/2-b[1]*k;
+}
+function checker(){const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.fillStyle='#59606e';x.fillRect(0,0,32,32);x.fillStyle='#667080';x.fillRect(0,0,16,16);x.fillRect(16,16,16,16);return cx.createPattern(c,'repeat');}
+function draw(now){
+  requestAnimationFrame(draw); if(!doc||!tgt) return;
+  if(!last) last=now; const dt=Math.min(0.1,(now-last)/1000); last=now;
+  if(playing&&len){t+=dt*(+$('fps').value||60)*(+$('sp').value);
+    if(t>=len){if($('lp').checked) t%=len; else {t=len;playing=false;$('pl').textContent='Play';$('pl').classList.remove('on');}}}
+  $('fr').value=t; $('fl').textContent='frame '+t.toFixed(1)+' / '+len;
+  cx.setTransform(1,0,0,1,0,0); const bgm=$('oBg').value;
+  if(bgm==='checker'){pat=pat||checker();cx.fillStyle=pat;} else cx.fillStyle=bgm==='dark'?'#15181f':'#e9ebf0';
+  cx.fillRect(0,0,cv.width,cv.height);
+  const vs=doc.G.header; const sx=view.ox,sy=view.oy,sw=vs.viewW*view.k,sh=vs.viewH*view.k;
+  lastC=R.render(cx,doc,tgt,t,view,{text:$('oTxt').checked,pixelated:$('oPix').checked});
+  cx.setTransform(1,0,0,1,0,0);
+  cx.fillStyle='rgba(0,0,0,0.35)'; cx.beginPath(); cx.rect(0,0,cv.width,cv.height); cx.rect(sx,sy,sw,sh); cx.fill('evenodd');
+  cx.strokeStyle='rgba(255,255,255,0.7)'; cx.lineWidth=1*dpr; cx.setLineDash([]); cx.strokeRect(sx,sy,sw,sh);
+  cx.fillStyle='rgba(255,255,255,0.8)'; cx.font=(11*dpr)+'px system-ui'; cx.fillText('screen '+vs.viewW+'×'+vs.viewH,sx+4*dpr,sy-5*dpr);
+  const boxes=lastC.boxes.filter(b=>$('oBox').checked||b.obj.index===hov);
+  for(const b of boxes){cx.beginPath();b.pts.forEach(([x,y],i)=>cx[i?'lineTo':'moveTo'](x*view.k+view.ox,y*view.k+view.oy));cx.closePath();
+    cx.strokeStyle=b.obj.index===hov?'#ffd24a':'rgba(120,200,255,.8)';cx.lineWidth=(b.obj.index===hov?2:1)*dpr;cx.stroke();}
+  if(now-(draw.lt||0)>150){draw.lt=now; const vis=new Map(lastC.states.map(s=>[s.obj.index,s.visible]));
+    layerRows.forEach(x=>x.r.classList.toggle('dim',vis.get(x.o.index)!==true));
+    const miss=[...lastC.missing.values()].map(x=>baseName(x.path));
+    $('info').textContent=(doc.re?'RE Engine GUI layout · default state (CLIP animations not played)':tgt.mode==='scene'?'Scene: all instances at their own sequences':'Animation '+tgt.anim.name+' · '+doc.seqsOf(tgt.anim)[tgt.seqLocal].name+(tgt.inst>=0?' · placed via instance '+doc.G.instances[tgt.inst].name:''))+(miss.length?' · missing texture: '+miss.join(', ')+' (placeholder boxes shown)':'');}
+}
+
+// ---- export ----
+const xo=()=>({area:$('xa').value,scale:$('xs').value,fps:Math.max(1,+$('xf').value||30),q:+$('xq').value,bg:$('xb').value,loop:$('xl').checked});
+function texScale(d){let s=1;for(const tx of d.G.textures){const im=R.resolveTexture(d,tx); if(im&&tx.width) s=Math.max(s,im.width/tx.width);} return s;}
+function frameTimes(l,src,out){const step=src/out,a=[];for(let x=0;x<l-1e-6&&a.length<1500;x+=step)a.push(x);return a.length?a:[0];}
+function exBox(d,tg,times,x){
+  const h=d.G.header; if(x.area==='screen') return [0,0,h.viewW,h.viewH];
+  const sc=document.createElement('canvas'); sc.width=sc.height=1; const c=sc.getContext('2d'); let b=null;
+  for(const tt of times){const C=R.render(c,d,tg,tt,{k:1,ox:0,oy:0},{text:false,pixelated:false});
+    if(C.bounds){b=b?[Math.min(b[0],C.bounds[0]),Math.min(b[1],C.bounds[1]),Math.max(b[2],C.bounds[2]),Math.max(b[3],C.bounds[3])]:C.bounds.slice();}}
+  return b?[Math.floor(b[0]),Math.floor(b[1]),Math.ceil(b[2]),Math.ceil(b[3])]:[0,0,h.viewW,h.viewH];
+}
+function frameCanvas(d,tg,tt,box,sc,x,miss){
+  const w=Math.max(1,Math.round((box[2]-box[0])*sc)), h=Math.max(1,Math.round((box[3]-box[1])*sc));
+  if(w>16383||h>16383) throw new Error('Export size '+w+'×'+h+' is too large; pick a smaller scale or crop to content.');
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d');
+  if(x.bg){g.fillStyle=x.bg;g.fillRect(0,0,w,h);}
+  const C=R.render(g,d,tg,tt,{k:sc,ox:-box[0]*sc,oy:-box[1]*sc},{text:false,pixelated:$('oPix').checked});
+  C.missing.forEach(m=>miss.add(baseName(m.path))); return c;
+}
+const scaleOf=(d,x)=>x.scale==='tex'?texScale(d):+x.scale;
+async function runItem(it,x,miss,say){
+  const d=it.doc, src=+$('fps').value||60;
+  const times=it.animated?frameTimes(it.len,src,x.fps):[it.t||0];
+  const box=exBox(d,it.tg,times,x), sc=scaleOf(d,x);
+  if(!it.animated) return {name:it.file+'.png',data:await pngBytes(frameCanvas(d,it.tg,times[0],box,sc,x,miss))};
+  const parts=[]; let w=0,h=0;
+  for(let i=0;i<times.length;i++){
+    say&&say(' frame '+(i+1)+'/'+times.length);
+    const c=frameCanvas(d,it.tg,times[i],box,sc,x,miss); w=c.width; h=c.height; parts.push(await webpBytes(c,x.q));
+  }
+  return {name:it.file+'.webp',data:muxWebp(parts,w,h,Math.max(1,Math.round(1000/x.fps)),x.loop)};
+}
+function say(msg,kind){const s=$('xst');s.style.display='';s.className='status'+(kind?' '+kind:'');s.innerHTML='<span class="dot"></span><span></span>';s.lastChild.textContent=msg;}
+function missNote(m){return m.size?' · missing textures drawn as placeholders: '+[...m].join(', '):'';}
+function curItem(forceStill){
+  const lbl=tgt.mode==='scene'?(doc.re?'layout':'scene'):tgt.anim.name+'_'+doc.seqsOf(tgt.anim)[tgt.seqLocal].name;
+  return {doc,tg:tgt,len,t,animated:forceStill?false:isAnimated(doc,tgt),file:safe(fileBase(doc.name))+'_'+safe(lbl)};
+}
+async function guard(fn){ ['xpng','xwebp','xfr','xzip'].forEach(i=>$(i).disabled=true);
+  try{await fn();}catch(e){say(e.message,'err');}
+  ['xpng','xwebp','xfr'].forEach(i=>$(i).disabled=false); updZip(); }
+$('xpng').onclick=()=>guard(async()=>{
+  const miss=new Set(), it=curItem(true), r=await runItem(it,xo(),miss);
+  const c=r.name.replace('.png','_f'+Math.round(t)+'.png'); dlBlob(new Blob([r.data],{type:'image/png'}),c); say('Saved '+c+missNote(miss),'ok');});
+$('xwebp').onclick=()=>guard(async()=>{
+  const it=curItem(); if(!it.animated){say('This sequence has no animation (fewer than two keyframes). Use the PNG button instead.','warn');return;}
+  const miss=new Set(), r=await runItem(it,xo(),miss,m=>say('Encoding'+m));
+  dlBlob(new Blob([r.data],{type:'image/webp'}),r.name); say('Saved '+r.name+' ('+(r.data.length/1024).toFixed(0)+' KB)'+missNote(miss),'ok');});
+$('xfr').onclick=()=>guard(async()=>{
+  const it=curItem(), x=xo(), miss=new Set(), times=it.animated?frameTimes(len,+$('fps').value||60,x.fps):[t];
+  const box=exBox(doc,tgt,times,x), sc=scaleOf(doc,x), files=[];
+  for(let i=0;i<times.length;i++){say('Rendering frame '+(i+1)+'/'+times.length);files.push({name:it.file+'_'+String(i).padStart(4,'0')+'.png',data:await pngBytes(frameCanvas(doc,tgt,times[i],box,sc,x,miss))});}
+  dlBlob(zipBlob(files),it.file+'_frames.zip'); say('Saved '+files.length+' frames'+missNote(miss),'ok');});
+
+function buildItems(){
+  items=[]; const place=$('ps').value;
+  for(const d of docs){
+    const add=(ai,sl,label)=>{const tg=mkTarget(d,ai,sl,place),l=tLen(d,tg);
+      items.push({key:items.length,doc:d,tg,len:l,animated:l>0&&tKeys(d,tg).size>1,file:safe(fileBase(d.name))+'_'+safe(label),label:d.name+' › '+label,sel:false});};
+    d.G.animations.forEach((a,ai)=>d.seqsOf(a).forEach((s,si)=>add(ai,si,a.name+'_'+s.name)));
+    if(d.re||d.G.instances.some((_,i)=>{const g=d.instAnimTarget(i);return g&&g.anim;})) add('scene',0,d.re?'layout':'scene');
+  }
+  $('icount').textContent=items.length+' sequences · '+items.filter(i=>i.animated).length+' animated';
+  $('items').replaceChildren(...items.map(it=>{
+    const cb=el('input',{type:'checkbox',checked:it.sel,onchange:()=>{it.sel=cb.checked;updZip();}}); it.cb=cb;
+    return el('label',{className:'row'},cb,el('span',{className:'n',title:it.label,textContent:it.label}),el('small',{textContent:it.len+'f'}),el('span',{className:'badge'+(it.animated?' an':''),textContent:it.animated?'animated → WebP':'still → PNG'}));}));
+  updZip();
+}
+function updZip(){const n=items.filter(i=>i.sel).length;$('xzip').disabled=!n;$('xzip').textContent=n?'Export '+n+' selected as .zip':'Export selected as .zip';}
+const selWhere=f=>{items.forEach(i=>{i.sel=f(i);i.cb.checked=i.sel;});updZip();};
+$('sa').onclick=()=>selWhere(i=>i.animated); $('sall').onclick=()=>selWhere(()=>true); $('snone').onclick=()=>selWhere(()=>false);
+$('xzip').onclick=()=>guard(async()=>{
+  const sel=items.filter(i=>i.sel), x=xo(), miss=new Set(), files=[];
+  for(let k=0;k<sel.length;k++){const it=sel[k]; files.push(await runItem(it,x,miss,m=>say('Exporting '+(k+1)+'/'+sel.length+': '+it.file+m)));}
+  dlBlob(zipBlob(files),'gui_export.zip'); say('Saved '+files.length+' file'+(files.length>1?'s':'')+' to gui_export.zip'+missNote(miss),'ok');});
+
+// ---- events ----
+$('fi').onchange=e=>{loadFiles([...e.target.files]);e.target.value='';};
+$('fs').onchange=pickDoc; $('as').onchange=()=>pickAnim(true); $('ss').onchange=()=>pickSeq(true); $('ps').onchange=()=>{pickSeq(false);fit();buildItems();};
+const stop=()=>{playing=false;$('pl').textContent='Play';$('pl').classList.remove('on');};
+$('pl').onclick=()=>{playing=!playing;if(playing&&len&&t>=len)t=0;$('pl').textContent=playing?'Pause':'Play';$('pl').classList.toggle('on',playing);};
+$('st').onclick=()=>{stop();t=Math.min(len,Math.floor(t)+1);};
+$('fr').oninput=e=>{stop();t=+e.target.value;};
+$('fit').onclick=fit;
+cv.onwheel=e=>{e.preventDefault();const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)*dpr,py=(e.clientY-r.top)*dpr,f=Math.exp(-e.deltaY*0.0015);
+  view.ox=px-(px-view.ox)*f;view.oy=py-(py-view.oy)*f;view.k*=f;};
+let drag=null; cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';};
+cv.onpointermove=e=>{if(!drag)return;view.ox+=(e.clientX-drag[0])*dpr;view.oy+=(e.clientY-drag[1])*dpr;drag=[e.clientX,e.clientY];};
+cv.onpointerup=()=>{drag=null;cv.style.cursor='grab';};
+window.onresize=resize;
+const dz=$('dz');
+['dragover','dragenter'].forEach(n=>document.addEventListener(n,e=>{e.preventDefault();dz.classList.add('dragover');}));
+['dragleave','drop'].forEach(n=>document.addEventListener(n,e=>{e.preventDefault();dz.classList.remove('dragover');}));
+document.addEventListener('drop',e=>{if(e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]);});
+resize(); requestAnimationFrame(draw);
+</script>
+</body>
+</html>
