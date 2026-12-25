@@ -1406,6 +1406,21 @@ const dz=$('dz');
 ['dragleave','drop'].forEach(n=>document.addEventListener(n,e=>{e.preventDefault();dz.classList.remove('dragover');}));
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]);});
 resize(); requestAnimationFrame(draw);
+const origParse=parseGUI;
+parseGUI=function(ab){
+  if(new DataView(ab).getUint32(4,true)!==0x22114) return origParse(ab);
+  const src=new DataView(ab), copy=ab.slice(0), out=new DataView(copy), u8=new Uint8Array(ab);
+  const U=o=>src.getUint32(o,true), W=(o,v)=>out.setUint32(o,v,true);
+  W(4,0x21b12);
+  for(let i=0;i<5;i++) W(0x88+i*4,U(0x90+i*4));
+  for(let i=0;i<30;i++) W(0x9C+i*4,U(0xA4+(i<22?i:i+2)*4));
+  const G=origParse(copy), strings=U(0xA4+24*4), tex=U(0xA4+17*4);
+  const str=r=>{let a=strings+r,e=a;while(e<u8.length&&u8[e])e++;return new TextDecoder().decode(u8.subarray(a,e));};
+  G.textures.length=0;
+  for(let i=0;i<U(0x28+18*4);i++){const b=tex+i*48;
+    G.textures.push({index:i,id:U(b),meta:U(b+4),width:src.getUint16(b+8,true),height:src.getUint16(b+10,true),path:str(U(b+24)),name:str(U(b+28))});}
+  return G;
+};  
 </script>
 </body>
 </html>
